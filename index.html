@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QUANTEX — Financial Pricer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #060910;
+    --panel: #0d1420;
+    --panel2: #111c2e;
+    --border: #1e3048;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --accent3: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Header */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    height: 64px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(6,9,16,0.9);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+
+  .logo span {
+    color: var(--accent2);
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .status-dot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .status-dot::before {
+    content: '';
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Navigation tabs */
+  nav {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    gap: 0;
+    padding: 0 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(6,9,16,0.7);
+  }
+
+  .nav-tab {
+    padding: 14px 24px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Main layout */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 28px 32px;
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Page headers */
+  .page-header {
+    margin-bottom: 28px;
+  }
+
+  .page-title {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .page-title span { color: var(--accent); }
+
+  .page-subtitle {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  /* Grid layouts */
+  .grid-2 { display: grid; grid-template-columns: 380px 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+
+  /* Panels */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .panel-body { padding: 20px; }
+
+  /* Model selector */
+  .model-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .model-btn {
+    padding: 10px 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+    line-height: 1.4;
+  }
+
+  .model-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: rgba(0,229,255,0.05);
+  }
+
+  .model-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,255,0.08);
+  }
+
+  .model-btn .model-name {
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  /* Form inputs */
+  .input-group {
+    margin-bottom: 14px;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .label-hint {
+    color: var(--accent3);
+    font-size: 9px;
+  }
+
+  input[type="number"], input[type="text"], select {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    transition: border-color 0.2s;
+    outline: none;
+    -webkit-appearance: none;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.04);
+  }
+
+  select option { background: #0d1420; color: var(--text); }
+
+  .toggle-group {
+    display: flex;
+    gap: 8px;
+  }
+
+  .toggle-btn {
+    flex: 1;
+    padding: 8px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+  }
+
+  .toggle-btn.active-call {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(16,185,129,0.08);
+  }
+
+  .toggle-btn.active-put {
+    border-color: var(--red);
+    color: var(--red);
+    background: rgba(239,68,68,0.08);
+  }
+
+  /* Price button */
+  .price-btn {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), #0099cc);
+    border: none;
+    border-radius: 8px;
+    color: #060910;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .price-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(0,229,255,0.3);
+  }
+
+  .price-btn:active { transform: translateY(0); }
+
+  .price-btn.loading {
+    opacity: 0.7;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Results */
+  .price-display {
+    text-align: center;
+    padding: 24px;
+    background: rgba(0,229,255,0.04);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 10px;
+    margin-bottom: 20px;
+  }
+
+  .price-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .price-value {
+    font-family: var(--mono);
+    font-size: 40px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .price-model {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+
+  .price-stderr {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent3);
+    margin-top: 4px;
+  }
+
+  /* Greeks table */
+  .greeks-section {
+    margin-top: 20px;
+  }
+
+  .section-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .greeks-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .greek-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    transition: border-color 0.15s;
+  }
+
+  .greek-card:hover { border-color: var(--border); }
+
+  .greek-name {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .greek-symbol {
+    font-size: 14px;
+    color: var(--accent2);
+  }
+
+  .greek-value {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .greek-value.positive { color: var(--green); }
+  .greek-value.negative { color: var(--red); }
+
+  /* Higher order greeks */
+  .greeks-grid-ho {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .greek-card-sm {
+    background: rgba(255,255,255,0.015);
+    border: 1px solid rgba(30,48,72,0.5);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+
+  .greek-name-sm {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 3px;
+  }
+
+  .greek-value-sm {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  /* Chart section */
+  .chart-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .chart-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .chart-btn {
+    padding: 6px 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .chart-btn.active {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    background: rgba(124,58,237,0.1);
+  }
+
+  canvas { max-height: 300px; }
+
+  /* Rate models specific */
+  .rate-model-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .rate-model-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .rate-model-card:hover, .rate-model-card.active {
+    border-color: var(--accent2);
+    background: rgba(124,58,237,0.08);
+  }
+
+  .rate-model-card .name {
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+
+  .rate-model-card.active .name { color: var(--accent2); }
+
+  .rate-model-card .desc {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* Stat cards */
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .stat-value.accent { color: var(--accent); }
+  .stat-value.accent2 { color: var(--accent2); }
+  .stat-value.accent3 { color: var(--accent3); }
+
+  /* Error / loading states */
+  .error-msg {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--red);
+    margin-top: 12px;
+  }
+
+  .loading-spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Volatility surface */
+  .vol-surface-container {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    min-height: 400px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Scenario analysis table */
+  .scenario-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .scenario-table th {
+    padding: 10px 14px;
+    text-align: right;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .scenario-table th:first-child { text-align: left; }
+
+  .scenario-table td {
+    padding: 8px 14px;
+    text-align: right;
+    border-bottom: 1px solid rgba(30,48,72,0.4);
+    color: var(--text);
+  }
+
+  .scenario-table td:first-child { text-align: left; color: var(--muted); }
+
+  .scenario-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .cell-pos { color: var(--green); }
+  .cell-neg { color: var(--red); }
+  .cell-neutral { color: var(--accent3); }
+
+  /* Info tooltips */
+  .info-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px; height: 16px;
+    background: rgba(0,229,255,0.1);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 50%;
+    font-size: 9px;
+    color: var(--accent);
+    cursor: help;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+
+  /* Divider */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 16px 0;
+  }
+
+  /* Range slider */
+  .range-group {
+    margin-bottom: 14px;
+  }
+
+  .range-group input[type="range"] {
+    -webkit-appearance: auto;
+    background: transparent;
+    padding: 0;
+    border: none;
+    cursor: pointer;
+  }
+
+  .range-val {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    float: right;
+  }
+
+  /* Animated number */
+  .anim-num { transition: all 0.3s ease; }
+
+  /* Tag badges */
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .tag-eu { background: rgba(0,229,255,0.1); color: var(--accent); border: 1px solid rgba(0,229,255,0.2); }
+  .tag-am { background: rgba(245,158,11,0.1); color: var(--accent3); border: 1px solid rgba(245,158,11,0.2); }
+  .tag-mc { background: rgba(124,58,237,0.1); color: var(--accent2); border: 1px solid rgba(124,58,237,0.2); }
+
+  /* Responsive */
+  @media (max-width: 1100px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: 1fr 1fr; }
+    .rate-model-cards { grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (max-width: 700px) {
+    main { padding: 16px; }
+    header { padding: 0 16px; }
+    nav { padding: 0 16px; overflow-x: auto; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .rate-model-cards { grid-template-columns: 1fr; }
+    .greeks-grid { grid-template-columns: repeat(2, 1fr); }
+    .greeks-grid-ho { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* Fade-in animation */
+  .page.active {
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">QUANT<span>EX</span> PRICER</div>
+  <div class="header-right">
+    <div class="status-dot" id="backendStatus">C++ ENGINE</div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--muted)" id="clockEl"></div>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-tab active" onclick="showPage('options')">OPTIONS</div>
+  <div class="nav-tab" onclick="showPage('rates')">TAUX / FIXED INCOME</div>
+  <div class="nav-tab" onclick="showPage('greeks')">GREEKS AVANCÉS</div>
+  <div class="nav-tab" onclick="showPage('scenarios')">SCÉNARIOS</div>
+  <div class="nav-tab" onclick="showPage('surface')">SURFACE DE VOL</div>
+</nav>
+
+<main>
+
+<!-- ==================== PAGE: OPTIONS ==================== -->
+<div class="page active" id="page-options">
+  <div class="page-header">
+    <div class="page-title">Pricing d'<span>Options</span></div>
+    <div class="page-subtitle">BLACK-SCHOLES • BINOMIAL CRR • MONTE CARLO • HESTON • DIGITAL • BARRIER</div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Left: inputs -->
+    <div>
+      <div class="panel" style="margin-bottom:16px">
+        <div class="panel-header">
+          <span class="panel-title">MODÈLE</span>
+        </div>
+        <div class="panel-body">
+          <div class="model-grid">
+            <button class="model-btn active" onclick="selectModel('black_scholes',this)">
+              <span class="model-name">Black-Scholes</span>
+              Analytique · Européenne
+            </button>
+            <button class="model-btn" onclick="selectModel('binomial',this)">
+              <span class="model-name">Binomial CRR</span>
+              Arbre · EU / AM
+            </button>
+            <button class="model-btn" onclick="selectModel('monte_carlo',this)">
+              <span class="model-name">Monte Carlo</span>
+              Simulation GBM
+            </button>
+            <button class="model-btn" onclick="selectModel('heston',this)">
+              <span class="model-name">Heston</span>
+              Vol stochastique
+            </button>
+            <button class="model-btn" onclick="selectModel('digital',this)">
+              <span class="model-name">Digital</span>
+              Cash / Asset or Nothing
+            </button>
+            <button class="model-btn" onclick="selectModel('barrier',this)">
+              <span class="model-name">Barrier</span>
+              Knock-In / Knock-Out
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">PARAMÈTRES</span>
+          <span id="modelTag" class="tag tag-eu">BLACK-SCHOLES</span>
+        </div>
+        <div class="panel-body">
+          <!-- Common params -->
+          <div id="params-common">
+            <div class="input-group">
+              <label>Type d'option <span class="label-hint">CALL / PUT</span></label>
+              <div class="toggle-group">
+                <button class="toggle-btn active-call" id="btn-call" onclick="setOptType('call')">▲ CALL</button>
+                <button class="toggle-btn" id="btn-put" onclick="setOptType('put')">▼ PUT</button>
+              </div>
+            </div>
+            <div class="input-group">
+              <label>Prix Spot (S) <span class="label-hint">USD</span></label>
+              <input type="number" id="p-S" value="100" step="1">
+            </div>
+            <div class="input-group">
+              <label>Strike (K) <span class="label-hint">USD</span></label>
+              <input type="number" id="p-K" value="100" step="1">
+            </div>
+            <div class="input-group">
+              <label>Maturité (T) <span class="label-hint">ANNÉES</span></label>
+              <input type="number" id="p-T" value="1" step="0.05" min="0.01">
+            </div>
+            <div class="input-group">
+              <label>Taux sans risque (r) <span class="label-hint">% / AN</span></label>
+              <input type="number" id="p-r" value="5" step="0.1">
+            </div>
+            <div class="input-group" id="param-sigma">
+              <label>Volatilité σ <span class="label-hint">% ANNUALISÉE</span></label>
+              <input type="number" id="p-sigma" value="20" step="0.5">
+            </div>
+            <div class="input-group">
+              <label>Dividend yield (q) <span class="label-hint">% / AN</span></label>
+              <input type="number" id="p-q" value="0" step="0.1">
+            </div>
+          </div>
+
+          <!-- Binomial extra -->
+          <div id="params-binomial" style="display:none">
+            <div class="input-group">
+              <label>Exercice <span class="label-hint">EU / AM</span></label>
+              <div class="toggle-group">
+                <button class="toggle-btn active-call" id="btn-eu" onclick="setExercise('european')">EU</button>
+                <button class="toggle-btn" id="btn-am" onclick="setExercise('american')">AM</button>
+              </div>
+            </div>
+            <div class="input-group">
+              <label>Nombre de pas (N)</label>
+              <input type="number" id="p-N" value="100" step="10" min="10" max="500">
+            </div>
+          </div>
+
+          <!-- Monte Carlo extra -->
+          <div id="params-mc" style="display:none">
+            <div class="input-group">
+              <label>Simulations</label>
+              <select id="p-Nmc">
+                <option value="5000">5 000</option>
+                <option value="10000" selected>10 000</option>
+                <option value="50000">50 000</option>
+                <option value="100000">100 000</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Heston extra -->
+          <div id="params-heston" style="display:none">
+            <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:12px;letter-spacing:1px">PARAMÈTRES HESTON</div>
+            <div class="input-group">
+              <label>Variance initiale v₀ <span class="label-hint">σ²</span></label>
+              <input type="number" id="p-v0" value="4" step="0.5" min="0.01">
+            </div>
+            <div class="input-group">
+              <label>Vitesse de retour κ</label>
+              <input type="number" id="p-kappa" value="2.0" step="0.1">
+            </div>
+            <div class="input-group">
+              <label>Variance long terme θ</label>
+              <input type="number" id="p-theta-h" value="4" step="0.5">
+            </div>
+            <div class="input-group">
+              <label>Vol de vol ξ</label>
+              <input type="number" id="p-xi" value="30" step="1">
+            </div>
+            <div class="input-group">
+              <label>Corrélation ρ <span class="label-hint">-1 à 1</span></label>
+              <input type="number" id="p-rho-h" value="-70" step="5" min="-99" max="99">
+            </div>
+          </div>
+
+          <!-- Barrier extra -->
+          <div id="params-barrier" style="display:none">
+            <div class="input-group">
+              <label>Barrière H <span class="label-hint">NIVEAU</span></label>
+              <input type="number" id="p-H" value="90" step="1">
+            </div>
+            <div class="input-group">
+              <label>Type de barrière</label>
+              <select id="p-barrier-type">
+                <option value="down_out_call">Down-and-Out Call</option>
+                <option value="down_in_call">Down-and-In Call</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="price-btn" onclick="priceOption()" id="priceBtn">
+            CALCULER LE PRIX
+          </button>
+          <div id="optionError" style="display:none" class="error-msg"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: results -->
+    <div>
+      <div id="resultsPanel" style="display:none">
+        <!-- Price display -->
+        <div class="price-display">
+          <div class="price-label" id="result-model-label">PRIX</div>
+          <div class="price-value anim-num" id="result-price">—</div>
+          <div class="price-model" id="result-model-name"></div>
+          <div class="price-stderr" id="result-stderr" style="display:none"></div>
+        </div>
+
+        <!-- Key stats -->
+        <div class="grid-4" style="margin-bottom:16px">
+          <div class="stat-card">
+            <div class="stat-label">d₁</div>
+            <div class="stat-value accent" id="stat-d1">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">d₂</div>
+            <div class="stat-value accent2" id="stat-d2">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">N(d₁)</div>
+            <div class="stat-value" id="stat-nd1">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">N(d₂)</div>
+            <div class="stat-value" id="stat-nd2">—</div>
+          </div>
+        </div>
+
+        <!-- Primary Greeks -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">GREEKS PREMIER ORDRE</span>
+          </div>
+          <div class="panel-body">
+            <div class="greeks-grid" id="greeks-primary">
+              <div class="greek-card">
+                <div class="greek-name"><span class="greek-symbol">Δ</span> DELTA</div>
+                <div class="greek-value" id="greek-delta">—</div>
+              </div>
+              <div class="greek-card">
+                <div class="greek-name"><span class="greek-symbol">Γ</span> GAMMA</div>
+                <div class="greek-value" id="greek-gamma">—</div>
+              </div>
+              <div class="greek-card">
+                <div class="greek-name"><span class="greek-symbol">Θ</span> THETA</div>
+                <div class="greek-value" id="greek-theta">—</div>
+              </div>
+              <div class="greek-card">
+                <div class="greek-name"><span class="greek-symbol">ν</span> VEGA</div>
+                <div class="greek-value" id="greek-vega">—</div>
+              </div>
+              <div class="greek-card">
+                <div class="greek-name"><span class="greek-symbol">ρ</span> RHO</div>
+                <div class="greek-value" id="greek-rho">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Higher order Greeks -->
+        <div class="panel" style="margin-top:16px" id="panel-ho-greeks">
+          <div class="panel-header">
+            <span class="panel-title">GREEKS SECOND ORDRE</span>
+          </div>
+          <div class="panel-body">
+            <div class="greeks-grid-ho">
+              <div class="greek-card-sm">
+                <div class="greek-name-sm">VANNA (∂Δ/∂σ)</div>
+                <div class="greek-value-sm" id="greek-vanna">—</div>
+              </div>
+              <div class="greek-card-sm">
+                <div class="greek-name-sm">VOLGA (∂ν/∂σ)</div>
+                <div class="greek-value-sm" id="greek-volga">—</div>
+              </div>
+              <div class="greek-card-sm">
+                <div class="greek-name-sm">CHARM (∂Δ/∂t)</div>
+                <div class="greek-value-sm" id="greek-charm">—</div>
+              </div>
+              <div class="greek-card-sm">
+                <div class="greek-name-sm">SPEED (∂Γ/∂S)</div>
+                <div class="greek-value-sm" id="greek-speed">—</div>
+              </div>
+              <div class="greek-card-sm">
+                <div class="greek-name-sm">COLOR (∂Γ/∂t)</div>
+                <div class="greek-value-sm" id="greek-color">—</div>
+              </div>
+              <div class="greek-card-sm">
+                <div class="greek-name-sm">ULTIMA (∂³V/∂σ³)</div>
+                <div class="greek-value-sm" id="greek-ultima">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Payoff chart -->
+        <div class="panel" style="margin-top:16px">
+          <div class="panel-header">
+            <span class="panel-title">PAYOFF & P&L</span>
+            <div class="chart-controls">
+              <button class="chart-btn active" onclick="setChartMode('payoff',this)">PAYOFF</button>
+              <button class="chart-btn" onclick="setChartMode('delta',this)">DELTA</button>
+              <button class="chart-btn" onclick="setChartMode('gamma',this)">GAMMA</button>
+              <button class="chart-btn" onclick="setChartMode('theta',this)">THETA</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <canvas id="payoffChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div id="noResultsMsg" style="display:flex;align-items:center;justify-content:center;height:300px;color:var(--muted);font-family:var(--mono);font-size:13px;flex-direction:column;gap:12px">
+        <div style="font-size:40px;opacity:0.2">◈</div>
+        <div>Configurez les paramètres et lancez le calcul</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: RATES ==================== -->
+<div class="page" id="page-rates">
+  <div class="page-header">
+    <div class="page-title">Modèles de <span>Taux</span></div>
+    <div class="page-subtitle">VASICEK • CIR • HULL-WHITE • ZERO-COUPON BONDS • SWAPTIONS</div>
+  </div>
+
+  <div class="rate-model-cards">
+    <div class="rate-model-card active" id="rmc-vasicek" onclick="selectRateModel('vasicek')">
+      <div class="name">Vasicek</div>
+      <div class="desc">Modèle à retour à la moyenne · Taux normalement distribués · Taux négatifs possibles</div>
+    </div>
+    <div class="rate-model-card" id="rmc-cir" onclick="selectRateModel('cir')">
+      <div class="name">CIR</div>
+      <div class="desc">Cox-Ingersoll-Ross · Taux toujours positifs · Vol proportionnelle à √r</div>
+    </div>
+    <div class="rate-model-card" id="rmc-hull_white" onclick="selectRateModel('hull_white')">
+      <div class="name">Hull-White</div>
+      <div class="desc">Extension Vasicek · Calibration sur courbe initiale · Pricing swaptions</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">PARAMÈTRES DU MODÈLE</span>
+      </div>
+      <div class="panel-body">
+        <div class="input-group">
+          <label>Taux court initial r₀ <span class="label-hint">%</span></label>
+          <input type="number" id="rate-r0" value="5" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>Vitesse de retour (a / κ)</label>
+          <input type="number" id="rate-a" value="0.3" step="0.05">
+        </div>
+        <div class="input-group">
+          <label>Taux long terme (b / θ) <span class="label-hint">%</span></label>
+          <input type="number" id="rate-b" value="5" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>Volatilité σ <span class="label-hint">%</span></label>
+          <input type="number" id="rate-sigma" value="2" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>Maturité (T) <span class="label-hint">ANNÉES</span></label>
+          <input type="number" id="rate-T" value="5" step="0.5" min="0.1">
+        </div>
+        <div class="input-group" id="hw-extra" style="display:none">
+          <label>Maturité obligation (T_bond) <span class="label-hint">ANNÉES</span></label>
+          <input type="number" id="rate-Tbond" value="10" step="1" min="1">
+        </div>
+        <button class="price-btn" onclick="priceRate()">CALCULER</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="grid-3" style="margin-bottom:16px" id="rate-stats">
+        <div class="stat-card">
+          <div class="stat-label">PRIX OBLIGATION</div>
+          <div class="stat-value accent" id="rate-bond-price">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">YIELD</div>
+          <div class="stat-value accent2" id="rate-yield">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">DURATION</div>
+          <div class="stat-value accent3" id="rate-duration">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">CONVEXITÉ</div>
+          <div class="stat-value" id="rate-convexity">—</div>
+        </div>
+        <div class="stat-card" id="hw-swaption-card" style="display:none">
+          <div class="stat-label">SWAPTION</div>
+          <div class="stat-value" id="rate-swaption">—</div>
+        </div>
+      </div>
+
+      <!-- Yield curve chart -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">COURBE DES TAUX (MODÈLE)</span>
+        </div>
+        <div class="panel-body">
+          <canvas id="yieldCurveChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: GREEKS ==================== -->
+<div class="page" id="page-greeks">
+  <div class="page-header">
+    <div class="page-title">Analyse des <span>Greeks</span></div>
+    <div class="page-subtitle">SENSIBILITÉS COMPLÈTES • PREMIER & SECOND ORDRE • VISUALISATION</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">CONFIGURATION</span></div>
+      <div class="panel-body">
+        <div class="input-group">
+          <label>Spot (S)</label>
+          <input type="number" id="gk-S" value="100" step="1">
+        </div>
+        <div class="input-group">
+          <label>Strike (K)</label>
+          <input type="number" id="gk-K" value="100" step="1">
+        </div>
+        <div class="input-group">
+          <label>Maturité T (années)</label>
+          <input type="number" id="gk-T" value="1" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>Taux r (%)</label>
+          <input type="number" id="gk-r" value="5" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>Volatilité σ (%)</label>
+          <input type="number" id="gk-sigma" value="20" step="1">
+        </div>
+        <div class="input-group">
+          <label>Type</label>
+          <div class="toggle-group">
+            <button class="toggle-btn active-call" id="gk-call" onclick="setGkType('call')">CALL</button>
+            <button class="toggle-btn" id="gk-put" onclick="setGkType('put')">PUT</button>
+          </div>
+        </div>
+        <button class="price-btn" onclick="computeGreeks()">ANALYSER GREEKS</button>
+      </div>
+    </div>
+
+    <div>
+      <!-- Greeks radar summary -->
+      <div class="panel" style="height:100%">
+        <div class="panel-header"><span class="panel-title">SENSIBILITÉS NORMALISÉES</span></div>
+        <div class="panel-body">
+          <canvas id="greeksRadar" style="max-height:280px"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Greeks vs Spot chart -->
+  <div class="panel" style="margin-bottom:20px">
+    <div class="panel-header">
+      <span class="panel-title">ÉVOLUTION DES GREEKS vs SPOT</span>
+      <div class="chart-controls">
+        <button class="chart-btn active" onclick="setGreekChart('delta',this)">DELTA</button>
+        <button class="chart-btn" onclick="setGreekChart('gamma',this)">GAMMA</button>
+        <button class="chart-btn" onclick="setGreekChart('vega',this)">VEGA</button>
+        <button class="chart-btn" onclick="setGreekChart('theta',this)">THETA</button>
+        <button class="chart-btn" onclick="setGreekChart('vanna',this)">VANNA</button>
+        <button class="chart-btn" onclick="setGreekChart('volga',this)">VOLGA</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <canvas id="greeksChart" style="max-height:260px"></canvas>
+    </div>
+  </div>
+
+  <!-- Greeks vs Time -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">DÉCROISSANCE TEMPORELLE (THETA DECAY)</span>
+    </div>
+    <div class="panel-body">
+      <canvas id="thetaDecayChart" style="max-height:240px"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: SCENARIOS ==================== -->
+<div class="page" id="page-scenarios">
+  <div class="page-header">
+    <div class="page-title">Analyse de <span>Scénarios</span></div>
+    <div class="page-subtitle">STRESS TESTING • SENSIBILITÉS CROISÉES • P&L ATTRIBUTION</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">POSITION DE BASE</span></div>
+      <div class="panel-body">
+        <div class="input-group">
+          <label>Spot (S)</label>
+          <input type="number" id="sc-S" value="100" step="1">
+        </div>
+        <div class="input-group">
+          <label>Strike (K)</label>
+          <input type="number" id="sc-K" value="100" step="1">
+        </div>
+        <div class="input-group">
+          <label>Maturité T</label>
+          <input type="number" id="sc-T" value="1" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>Taux r (%)</label>
+          <input type="number" id="sc-r" value="5" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>Volatilité σ (%)</label>
+          <input type="number" id="sc-sigma" value="20" step="1">
+        </div>
+        <button class="price-btn" onclick="runScenarios()">LANCER STRESS TEST</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">P&L ATTRIBUTION (1er ORDRE)</span></div>
+      <div class="panel-body">
+        <canvas id="pnlChart" style="max-height:280px"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scenario table -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">MATRICE DE SCÉNARIOS (SPOT × VOL)</span>
+    </div>
+    <div class="panel-body" style="overflow-x:auto">
+      <table class="scenario-table" id="scenarioTable">
+        <thead>
+          <tr>
+            <th>SPOT ↓ / VOL →</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: SURFACE ==================== -->
+<div class="page" id="page-surface">
+  <div class="page-header">
+    <div class="page-title">Surface de <span>Volatilité</span></div>
+    <div class="page-subtitle">SMILE • SKEW • SURFACE IMPLICITE • HEAT MAP</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">PARAMÈTRES</span></div>
+      <div class="panel-body">
+        <div class="input-group">
+          <label>Spot (S)</label>
+          <input type="number" id="sv-S" value="100" step="1">
+        </div>
+        <div class="input-group">
+          <label>Taux r (%)</label>
+          <input type="number" id="sv-r" value="5" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>Vol ATM (%)</label>
+          <input type="number" id="sv-atm" value="20" step="0.5">
+        </div>
+        <div class="input-group">
+          <label>Skew (pente) <span class="label-hint">ex: 0.3</span></label>
+          <input type="number" id="sv-skew" value="0.3" step="0.05">
+        </div>
+        <div class="input-group">
+          <label>Smile (convexité) <span class="label-hint">ex: 0.1</span></label>
+          <input type="number" id="sv-smile" value="0.1" step="0.02">
+        </div>
+        <button class="price-btn" onclick="generateSurface()">GÉNÉRER SURFACE</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">SMILE PAR MATURITÉ</span></div>
+      <div class="panel-body">
+        <canvas id="smileChart" style="max-height:280px"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Heatmap -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">HEATMAP VOL IMPLICITE (Strike × Maturité)</span>
+    </div>
+    <div class="panel-body">
+      <canvas id="heatmapChart" style="max-height:300px"></canvas>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ==================== STATE ====================
+const API = 'http://localhost:8765';
+let currentModel = 'black_scholes';
+let currentOptType = 'call';
+let currentExercise = 'european';
+let currentRateModel = 'vasicek';
+let currentChartMode = 'payoff';
+let currentGreekChart = 'delta';
+let gkType = 'call';
+
+let payoffChartInst = null;
+let yieldChartInst = null;
+let greeksRadarInst = null;
+let greeksChartInst = null;
+let thetaChartInst = null;
+let pnlChartInst = null;
+let smileChartInst = null;
+let heatmapChartInst = null;
+
+// ==================== NAVIGATION ====================
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ==================== CLOCK ====================
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clockEl').textContent =
+    now.toLocaleTimeString('fr-FR', {hour12: false}) + ' UTC+1';
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ==================== API CALL ====================
+async function callAPI(params) {
+  const qs = new URLSearchParams(params).toString();
+  const res = await fetch(`${API}/price?${qs}`);
+  if (!res.ok) throw new Error('Serveur C++ indisponible');
+  return await res.json();
+}
+
+// ==================== MODEL SELECTION ====================
+function selectModel(model, btn) {
+  currentModel = model;
+  document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('params-binomial').style.display = model === 'binomial' ? '' : 'none';
+  document.getElementById('params-mc').style.display = model === 'monte_carlo' ? '' : 'none';
+  document.getElementById('params-heston').style.display = model === 'heston' ? '' : 'none';
+  document.getElementById('params-barrier').style.display = model === 'barrier' ? '' : 'none';
+  document.getElementById('param-sigma').style.display = model === 'heston' ? 'none' : '';
+  const tags = {
+    'black_scholes': ['BLACK-SCHOLES', 'tag-eu'],
+    'binomial': ['BINOMIAL CRR', 'tag-am'],
+    'monte_carlo': ['MONTE CARLO', 'tag-mc'],
+    'heston': ['HESTON', 'tag-mc'],
+    'digital': ['DIGITAL', 'tag-eu'],
+    'barrier': ['BARRIER', 'tag-eu'],
+  };
+  const tag = document.getElementById('modelTag');
+  tag.textContent = tags[model][0];
+  tag.className = 'tag ' + tags[model][1];
+}
+
+function setOptType(t) {
+  currentOptType = t;
+  document.getElementById('btn-call').className = 'toggle-btn' + (t === 'call' ? ' active-call' : '');
+  document.getElementById('btn-put').className = 'toggle-btn' + (t === 'put' ? ' active-put' : '');
+}
+
+function setExercise(e) {
+  currentExercise = e;
+  document.getElementById('btn-eu').className = 'toggle-btn' + (e === 'european' ? ' active-call' : '');
+  document.getElementById('btn-am').className = 'toggle-btn' + (e === 'american' ? ' active-call' : '');
+}
+
+// ==================== PRICE OPTION ====================
+async function priceOption() {
+  const btn = document.getElementById('priceBtn');
+  const errEl = document.getElementById('optionError');
+  errEl.style.display = 'none';
+
+  const S = parseFloat(document.getElementById('p-S').value);
+  const K = parseFloat(document.getElementById('p-K').value);
+  const T = parseFloat(document.getElementById('p-T').value);
+  const r = parseFloat(document.getElementById('p-r').value) / 100;
+  const sigma = parseFloat(document.getElementById('p-sigma').value) / 100;
+  const q = parseFloat(document.getElementById('p-q').value) / 100;
+
+  const params = { model: currentModel, S, K, T, r, sigma, q, type: currentOptType };
+
+  if (currentModel === 'binomial') {
+    params.N = document.getElementById('p-N').value;
+    params.exercise = currentExercise;
+  }
+  if (currentModel === 'monte_carlo') {
+    params.N = document.getElementById('p-Nmc').value;
+  }
+  if (currentModel === 'heston') {
+    params.v0 = parseFloat(document.getElementById('p-v0').value) / 100;
+    params.kappa = document.getElementById('p-kappa').value;
+    params.theta = parseFloat(document.getElementById('p-theta-h').value) / 100;
+    params.xi = parseFloat(document.getElementById('p-xi').value) / 100;
+    params.rho = parseFloat(document.getElementById('p-rho-h').value) / 100;
+  }
+  if (currentModel === 'barrier') {
+    params.H = document.getElementById('p-H').value;
+    params.barrier_type = document.getElementById('p-barrier-type').value;
+  }
+
+  btn.innerHTML = '<span class="loading-spinner"></span>CALCUL EN COURS...';
+  btn.classList.add('loading');
+
+  try {
+    const data = await callAPI(params);
+    displayResults(data, params);
+    document.getElementById('backendStatus').textContent = 'C++ ENGINE ✓';
+  } catch(e) {
+    errEl.textContent = '⚠ ' + e.message + ' — Assurez-vous que le serveur C++ tourne sur le port 8765';
+    errEl.style.display = 'block';
+    // Use JS fallback
+    const fallback = bsFallback(S, K, T, r, sigma, currentOptType === 'call', q);
+    displayResults(fallback, params);
+    document.getElementById('backendStatus').textContent = 'JS FALLBACK';
+  } finally {
+    btn.innerHTML = 'CALCULER LE PRIX';
+    btn.classList.remove('loading');
+  }
+}
+
+// ==================== JS FALLBACK (Black-Scholes) ====================
+function normCDF(x) {
+  return 0.5 * erfc(-x / Math.SQRT2);
+}
+function erfc(x) {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  const result = 1 - poly * Math.exp(-x * x);
+  return x >= 0 ? result : 2 - result;
+}
+function normPDF(x) { return Math.exp(-0.5*x*x) / Math.sqrt(2*Math.PI); }
+
+function bsFallback(S, K, T, r, sigma, isCall, q=0) {
+  if (T <= 0) return {model:'Black-Scholes',price:Math.max(isCall?S-K:K-S,0),greeks:{delta:0,gamma:0,theta:0,vega:0,rho:0,vanna:0,volga:0,charm:0,speed:0,color:0,ultima:0},d1:0,d2:0};
+  const d1 = (Math.log(S/K) + (r - q + 0.5*sigma*sigma)*T) / (sigma*Math.sqrt(T));
+  const d2 = d1 - sigma*Math.sqrt(T);
+  const Nd1 = normCDF(d1), Nd2 = normCDF(d2);
+  const Nmd1 = normCDF(-d1), Nmd2 = normCDF(-d2);
+  const nd1 = normPDF(d1);
+  const eqT = Math.exp(-q*T), erT = Math.exp(-r*T);
+  const price = isCall ? S*eqT*Nd1 - K*erT*Nd2 : K*erT*Nmd2 - S*eqT*Nmd1;
+  const delta = isCall ? eqT*Nd1 : -eqT*Nmd1;
+  const gamma = eqT*nd1/(S*sigma*Math.sqrt(T));
+  const theta = (-S*eqT*nd1*sigma/(2*Math.sqrt(T)) + (isCall?-1:1)*r*K*erT*(isCall?Nd2:Nmd2) + (isCall?1:-1)*q*S*eqT*(isCall?Nd1:Nmd1)) / 365;
+  const vega = S*eqT*nd1*Math.sqrt(T)/100;
+  const rho = (isCall?1:-1)*K*T*erT*(isCall?Nd2:Nmd2)/100;
+  const vanna = -eqT*nd1*d2/sigma;
+  const volga = vega*d1*d2/sigma;
+  const charm = (isCall ? eqT*(nd1*(2*(r-q)*T-d2*sigma*Math.sqrt(T))/(2*T*sigma*Math.sqrt(T))-q*Nd1) : eqT*(nd1*(2*(r-q)*T-d2*sigma*Math.sqrt(T))/(2*T*sigma*Math.sqrt(T))+q*Nmd1))/365;
+  const speed = -eqT*nd1/(S*S*sigma*Math.sqrt(T))*(d1/(sigma*Math.sqrt(T))+1);
+  const color = -eqT*nd1/(2*S*T*sigma*Math.sqrt(T))*(2*q*T+1+d1*(2*(r-q)*T-d2*sigma*Math.sqrt(T))/(sigma*Math.sqrt(T)))/365;
+  const ultima = -vega/(sigma*sigma)*(d1*d2*(1-d1*d2)+d1*d1+d2*d2);
+  return {model:'Black-Scholes',price,greeks:{delta,gamma,theta,vega,rho,vanna,volga,charm,speed,color,ultima},d1,d2};
+}
+
+// ==================== DISPLAY RESULTS ====================
+function fmt(v, dec=4) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return v.toFixed(dec);
+}
+
+function colorVal(el, v) {
+  el.className = 'greek-value' + (v > 0 ? ' positive' : v < 0 ? ' negative' : '');
+}
+
+function displayResults(data, params) {
+  document.getElementById('resultsPanel').style.display = 'block';
+  document.getElementById('noResultsMsg').style.display = 'none';
+
+  // Price
+  let price = data.price ?? data.price_cash ?? data.bond_price ?? 0;
+  document.getElementById('result-price').textContent = '$' + fmt(price, 4);
+  document.getElementById('result-model-name').textContent = data.model || '';
+
+  const stderrEl = document.getElementById('result-stderr');
+  if (data.stderr) {
+    stderrEl.style.display = 'block';
+    stderrEl.textContent = `± ${fmt(data.stderr, 4)} (erreur std. MC)`;
+  } else stderrEl.style.display = 'none';
+
+  // d1, d2
+  document.getElementById('stat-d1').textContent = data.d1 !== undefined ? fmt(data.d1, 4) : '—';
+  document.getElementById('stat-d2').textContent = data.d2 !== undefined ? fmt(data.d2, 4) : '—';
+  document.getElementById('stat-nd1').textContent = data.d1 !== undefined ? fmt(normCDF(data.d1), 4) : '—';
+  document.getElementById('stat-nd2').textContent = data.d2 !== undefined ? fmt(normCDF(data.d2), 4) : '—';
+
+  // Greeks
+  const g = data.greeks || {};
+  const setGk = (id, v) => {
+    const el = document.getElementById('greek-' + id);
+    el.textContent = v !== undefined ? fmt(v, 5) : '—';
+    if (v !== undefined) colorVal(el, v);
+  };
+  setGk('delta', g.delta); setGk('gamma', g.gamma);
+  setGk('theta', g.theta); setGk('vega', g.vega); setGk('rho', g.rho);
+
+  // Higher order greeks
+  const setGkSm = (id, v) => {
+    const el = document.getElementById('greek-' + id);
+    el.textContent = v !== undefined ? fmt(v, 5) : '—';
+  };
+  setGkSm('vanna', g.vanna); setGkSm('volga', g.volga);
+  setGkSm('charm', g.charm); setGkSm('speed', g.speed);
+  setGkSm('color', g.color); setGkSm('ultima', g.ultima);
+
+  // Digital extra
+  if (data.price_asset !== undefined) {
+    document.getElementById('result-model-name').textContent += ` | Asset: $${fmt(data.price_asset,4)}`;
+  }
+
+  // Draw charts
+  drawPayoffChart(params);
+}
+
+// ==================== PAYOFF CHART ====================
+function setChartMode(mode, btn) {
+  currentChartMode = mode;
+  document.querySelectorAll('#resultsPanel .chart-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const S = parseFloat(document.getElementById('p-S').value);
+  const K = parseFloat(document.getElementById('p-K').value);
+  const T = parseFloat(document.getElementById('p-T').value);
+  const r = parseFloat(document.getElementById('p-r').value)/100;
+  const sigma = parseFloat(document.getElementById('p-sigma').value)/100;
+  const q = parseFloat(document.getElementById('p-q').value)/100;
+  drawPayoffChart({S,K,T,r,sigma,q,type:currentOptType});
+}
+
+function drawPayoffChart(params) {
+  const {S, K, T, r, sigma, q, type} = params;
+  const isCall = type === 'call';
+  const spots = Array.from({length:80}, (_,i) => S * (0.5 + i/79));
+  let labels = spots;
+  let data;
+
+  if (currentChartMode === 'payoff') {
+    const current_price = bsFallback(S, K, T, r, sigma||0.2, isCall, q||0).price;
+    data = spots.map(s => {
+      const atExpiry = isCall ? Math.max(s-K,0) : Math.max(K-s,0);
+      const now = bsFallback(s, K, T, r, sigma||0.2, isCall, q||0).price;
+      return {atExpiry, now, pnl: now - current_price};
+    });
+  } else {
+    data = spots.map(s => {
+      const bs = bsFallback(s, K, T, r, sigma||0.2, isCall, q||0);
+      return bs.greeks[currentChartMode] ?? 0;
+    });
+  }
+
+  const ctx = document.getElementById('payoffChart').getContext('2d');
+  if (payoffChartInst) payoffChartInst.destroy();
+
+  const datasets = currentChartMode === 'payoff' ? [
+    {
+      label: 'À expiration',
+      data: data.map(d => d.atExpiry),
+      borderColor: '#00e5ff',
+      backgroundColor: 'rgba(0,229,255,0.05)',
+      borderWidth: 2,
+      fill: true,
+      tension: 0,
+      pointRadius: 0,
+    },
+    {
+      label: 'Valeur actuelle',
+      data: data.map(d => d.now),
+      borderColor: '#7c3aed',
+      borderWidth: 2,
+      borderDash: [4,4],
+      fill: false,
+      tension: 0.3,
+      pointRadius: 0,
+    }
+  ] : [{
+    label: currentChartMode.charAt(0).toUpperCase() + currentChartMode.slice(1),
+    data: data,
+    borderColor: '#f59e0b',
+    backgroundColor: 'rgba(245,158,11,0.07)',
+    borderWidth: 2,
+    fill: true,
+    tension: 0.3,
+    pointRadius: 0,
+  }];
+
+  payoffChartInst = new Chart(ctx, {
+    type: 'line',
+    data: { labels: spots.map(s => s.toFixed(0)), datasets },
+    options: chartOptions('Prix Spot (S)', currentChartMode === 'payoff' ? 'Valeur' : currentChartMode)
+  });
+}
+
+// ==================== CHART OPTIONS ====================
+function chartOptions(xLabel, yLabel) {
+  return {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: {
+      legend: { labels: { color: '#64748b', font: { family: 'Space Mono', size: 10 } } },
+      tooltip: { backgroundColor: '#0d1420', borderColor: '#1e3048', borderWidth: 1, titleFont:{family:'Space Mono'}, bodyFont:{family:'Space Mono'} }
+    },
+    scales: {
+      x: {
+        grid: { color: 'rgba(30,48,72,0.5)' },
+        ticks: { color: '#64748b', font: { family: 'Space Mono', size: 9 }, maxTicksLimit: 10 },
+        title: { display: !!xLabel, text: xLabel, color: '#64748b', font:{family:'Space Mono',size:9} }
+      },
+      y: {
+        grid: { color: 'rgba(30,48,72,0.5)' },
+        ticks: { color: '#64748b', font: { family: 'Space Mono', size: 9 } },
+        title: { display: !!yLabel, text: yLabel, color: '#64748b', font:{family:'Space Mono',size:9} }
+      }
+    }
+  };
+}
+
+// ==================== RATE MODELS ====================
+function selectRateModel(model) {
+  currentRateModel = model;
+  document.querySelectorAll('.rate-model-card').forEach(c => c.classList.remove('active'));
+  document.getElementById('rmc-' + model).classList.add('active');
+  document.getElementById('hw-extra').style.display = model === 'hull_white' ? '' : 'none';
+  document.getElementById('hw-swaption-card').style.display = model === 'hull_white' ? '' : 'none';
+}
+
+async function priceRate() {
+  const r0 = parseFloat(document.getElementById('rate-r0').value)/100;
+  const a = parseFloat(document.getElementById('rate-a').value);
+  const b = parseFloat(document.getElementById('rate-b').value)/100;
+  const sigma = parseFloat(document.getElementById('rate-sigma').value)/100;
+  const T = parseFloat(document.getElementById('rate-T').value);
+  const Tbond = parseFloat(document.getElementById('rate-Tbond').value)||10;
+
+  const params = { model: currentRateModel, r0, a, b, sigma_r: sigma, T, T_bond: Tbond };
+
+  try {
+    const data = await callAPI(params);
+    showRateResults(data, r0, a, b, sigma, T, Tbond);
+  } catch(e) {
+    // Use JS fallback for Vasicek
+    const data = vasicekFallback(r0, a, b, sigma, T);
+    showRateResults(data, r0, a, b, sigma, T, Tbond);
+  }
+}
+
+function vasicekFallback(r0, a, b, sigma, T) {
+  const B = (1 - Math.exp(-a*T)) / a;
+  const A_exp = Math.exp((b - sigma*sigma/(2*a*a))*(B-T) - sigma*sigma*B*B/(4*a));
+  const P = A_exp * Math.exp(-B*r0);
+  const yield_ = -Math.log(P)/T;
+  const dr = 0.0001;
+  const Pu = A_exp * Math.exp(-B*(r0+dr));
+  const Pd = A_exp * Math.exp(-B*(r0-dr));
+  const duration = -(Pu-Pd)/(2*dr*P);
+  const convexity = (Pu-2*P+Pd)/(dr*dr*P);
+  return {model:'Vasicek',bond_price:P,yield:yield_,greeks:{duration,convexity}};
+}
+
+function showRateResults(data, r0, a, b, sigma, T, Tbond) {
+  document.getElementById('rate-bond-price').textContent = fmt(data.bond_price||data.yield,4);
+  document.getElementById('rate-yield').textContent = fmt((data.yield||0)*100, 2) + '%';
+  const g = data.greeks || {};
+  document.getElementById('rate-duration').textContent = fmt(g.duration, 3);
+  document.getElementById('rate-convexity').textContent = fmt(g.convexity, 3);
+  if (data.swaption_price !== undefined) {
+    document.getElementById('rate-swaption').textContent = fmt(data.swaption_price, 4);
+  }
+
+  // Yield curve
+  const maturities = [0.25, 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30];
+  const yields = maturities.map(t => {
+    const d = vasicekFallback(r0, a, b, sigma, t);
+    return d.yield * 100;
+  });
+
+  const ctx = document.getElementById('yieldCurveChart').getContext('2d');
+  if (yieldChartInst) yieldChartInst.destroy();
+  yieldChartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: maturities.map(t => t + 'Y'),
+      datasets: [{
+        label: 'Yield (%)',
+        data: yields,
+        borderColor: '#7c3aed',
+        backgroundColor: 'rgba(124,58,237,0.08)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 3,
+        pointBackgroundColor: '#7c3aed',
+      }]
+    },
+    options: chartOptions('Maturité', 'Yield (%)')
+  });
+}
+
+// ==================== GREEKS PAGE ====================
+function setGkType(t) {
+  gkType = t;
+  document.getElementById('gk-call').className = 'toggle-btn' + (t==='call'?' active-call':'');
+  document.getElementById('gk-put').className = 'toggle-btn' + (t==='put'?' active-put':'');
+}
+
+async function computeGreeks() {
+  const S = parseFloat(document.getElementById('gk-S').value);
+  const K = parseFloat(document.getElementById('gk-K').value);
+  const T = parseFloat(document.getElementById('gk-T').value);
+  const r = parseFloat(document.getElementById('gk-r').value)/100;
+  const sigma = parseFloat(document.getElementById('gk-sigma').value)/100;
+  const isCall = gkType === 'call';
+
+  const res = bsFallback(S, K, T, r, sigma, isCall);
+  const g = res.greeks;
+
+  // Radar chart
+  const ctx1 = document.getElementById('greeksRadar').getContext('2d');
+  if (greeksRadarInst) greeksRadarInst.destroy();
+  greeksRadarInst = new Chart(ctx1, {
+    type: 'radar',
+    data: {
+      labels: ['|Δ|×100', '|Γ|×1000', '|Θ|×10', '|ν|×10', '|ρ|×10', '|Vanna|×100', '|Volga|×10'],
+      datasets: [{
+        label: gkType.toUpperCase(),
+        data: [
+          Math.abs(g.delta)*100,
+          Math.abs(g.gamma)*1000,
+          Math.abs(g.theta)*10,
+          Math.abs(g.vega)*10,
+          Math.abs(g.rho)*10,
+          Math.abs(g.vanna)*100,
+          Math.abs(g.volga)*10,
+        ],
+        borderColor: '#00e5ff',
+        backgroundColor: 'rgba(0,229,255,0.1)',
+        borderWidth: 2,
+        pointBackgroundColor: '#00e5ff',
+        pointRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: { legend: { labels: { color: '#64748b', font: { family: 'Space Mono', size: 10 } } } },
+      scales: {
+        r: {
+          grid: { color: 'rgba(30,48,72,0.7)' },
+          ticks: { color: '#64748b', font: { family: 'Space Mono', size: 9 }, backdropColor: 'transparent' },
+          pointLabels: { color: '#94a3b8', font: { family: 'Space Mono', size: 9 } }
+        }
+      }
+    }
+  });
+
+  // Greeks vs Spot
+  drawGreekChart(S, K, T, r, sigma, isCall, currentGreekChart);
+
+  // Theta decay
+  const times = Array.from({length: 50}, (_,i) => T * (1 - i/49));
+  const thetas = times.map(t => bsFallback(S, K, t, r, sigma, isCall).price);
+  const ctx3 = document.getElementById('thetaDecayChart').getContext('2d');
+  if (thetaChartInst) thetaChartInst.destroy();
+  thetaChartInst = new Chart(ctx3, {
+    type: 'line',
+    data: {
+      labels: times.map(t => (t*365).toFixed(0) + 'j'),
+      datasets: [{
+        label: 'Valeur Option',
+        data: thetas,
+        borderColor: '#f59e0b',
+        backgroundColor: 'rgba(245,158,11,0.06)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.3,
+        pointRadius: 0,
+      }]
+    },
+    options: chartOptions('Jours restants', 'Prix')
+  });
+}
+
+function setGreekChart(greek, btn) {
+  currentGreekChart = greek;
+  document.querySelectorAll('#page-greeks .chart-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const S = parseFloat(document.getElementById('gk-S').value);
+  const K = parseFloat(document.getElementById('gk-K').value);
+  const T = parseFloat(document.getElementById('gk-T').value);
+  const r = parseFloat(document.getElementById('gk-r').value)/100;
+  const sigma = parseFloat(document.getElementById('gk-sigma').value)/100;
+  drawGreekChart(S, K, T, r, sigma, gkType==='call', greek);
+}
+
+function drawGreekChart(S, K, T, r, sigma, isCall, greek) {
+  const spots = Array.from({length: 80}, (_,i) => S * 0.5 + i * S/40);
+  const vals = spots.map(s => {
+    const bs = bsFallback(s, K, T, r, sigma, isCall);
+    return bs.greeks[greek] ?? 0;
+  });
+
+  const colors = {delta:'#00e5ff', gamma:'#7c3aed', vega:'#10b981', theta:'#ef4444', vanna:'#f59e0b', volga:'#e879f9'};
+  const ctx = document.getElementById('greeksChart').getContext('2d');
+  if (greeksChartInst) greeksChartInst.destroy();
+  greeksChartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: spots.map(s => s.toFixed(0)),
+      datasets: [{
+        label: greek.charAt(0).toUpperCase()+greek.slice(1),
+        data: vals,
+        borderColor: colors[greek]||'#00e5ff',
+        backgroundColor: (colors[greek]||'#00e5ff')+'15',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.3,
+        pointRadius: 0,
+      }]
+    },
+    options: chartOptions('Spot', greek)
+  });
+}
+
+// ==================== SCENARIOS ====================
+async function runScenarios() {
+  const S0 = parseFloat(document.getElementById('sc-S').value);
+  const K = parseFloat(document.getElementById('sc-K').value);
+  const T = parseFloat(document.getElementById('sc-T').value);
+  const r = parseFloat(document.getElementById('sc-r').value)/100;
+  const sig0 = parseFloat(document.getElementById('sc-sigma').value)/100;
+
+  const base = bsFallback(S0, K, T, r, sig0, true);
+  const g = base.greeks;
+
+  // P&L attribution bar chart
+  const dS = 5, dSig = 0.02, dT = 7/365;
+  const pnlDelta = g.delta * dS;
+  const pnlGamma = 0.5 * g.gamma * dS * dS;
+  const pnlVega = g.vega * 100 * dSig;
+  const pnlTheta = g.theta * dT * 365;
+
+  const ctx = document.getElementById('pnlChart').getContext('2d');
+  if (pnlChartInst) pnlChartInst.destroy();
+  pnlChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Δ (ΔS=+5)', 'Γ (ΔS=+5)', 'ν (Δσ=+2%)', 'Θ (+7j)'],
+      datasets: [{
+        label: 'P&L attributé',
+        data: [pnlDelta, pnlGamma, pnlVega, pnlTheta],
+        backgroundColor: [
+          pnlDelta>=0?'rgba(16,185,129,0.6)':'rgba(239,68,68,0.6)',
+          pnlGamma>=0?'rgba(16,185,129,0.6)':'rgba(239,68,68,0.6)',
+          pnlVega>=0?'rgba(16,185,129,0.6)':'rgba(239,68,68,0.6)',
+          pnlTheta>=0?'rgba(16,185,129,0.6)':'rgba(239,68,68,0.6)',
+        ],
+        borderWidth: 1,
+        borderColor: [
+          pnlDelta>=0?'#10b981':'#ef4444',
+          pnlGamma>=0?'#10b981':'#ef4444',
+          pnlVega>=0?'#10b981':'#ef4444',
+          pnlTheta>=0?'#10b981':'#ef4444',
+        ],
+      }]
+    },
+    options: {
+      ...chartOptions('Grec', 'P&L ($)'),
+      plugins: { legend: {display:false} }
+    }
+  });
+
+  // Scenario matrix
+  const spotShifts = [-20, -10, -5, 0, 5, 10, 20];
+  const volShifts = [-10, -5, 0, 5, 10];
+  const thead = document.querySelector('#scenarioTable thead tr');
+  thead.innerHTML = '<th>SPOT / VOL</th>' + volShifts.map(v => `<th>${v>0?'+':''}${v}%</th>`).join('');
+  const tbody = document.querySelector('#scenarioTable tbody');
+  tbody.innerHTML = '';
+  spotShifts.forEach(ds => {
+    const row = document.createElement('tr');
+    row.innerHTML = `<td>${ds>0?'+':''}${ds}%</td>`;
+    volShifts.forEach(dv => {
+      const s = S0 * (1 + ds/100);
+      const sig = Math.max(sig0 + dv/100, 0.01);
+      const p = bsFallback(s, K, T, r, sig, true).price;
+      const diff = p - base.price;
+      const cls = diff > 0.5 ? 'cell-pos' : diff < -0.5 ? 'cell-neg' : 'cell-neutral';
+      row.innerHTML += `<td class="${cls}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)}</td>`;
+    });
+    tbody.appendChild(row);
+  });
+}
+
+// ==================== VOL SURFACE ====================
+function generateSurface() {
+  const S = parseFloat(document.getElementById('sv-S').value);
+  const r = parseFloat(document.getElementById('sv-r').value)/100;
+  const atm = parseFloat(document.getElementById('sv-atm').value)/100;
+  const skew = parseFloat(document.getElementById('sv-skew').value);
+  const smile = parseFloat(document.getElementById('sv-smile').value);
+
+  const maturities = [0.1, 0.25, 0.5, 1, 1.5, 2];
+  const moneyness = [-0.3, -0.2, -0.1, -0.05, 0, 0.05, 0.1, 0.2, 0.3];
+  const colors = ['#00e5ff','#7c3aed','#10b981','#f59e0b','#e879f9','#ef4444'];
+
+  const ctx = document.getElementById('smileChart').getContext('2d');
+  if (smileChartInst) smileChartInst.destroy();
+
+  const datasets = maturities.map((T, i) => {
+    const vols = moneyness.map(m => {
+      const vol = atm - skew * m / Math.sqrt(T) + smile * m * m / T;
+      return Math.max(vol * 100, 1);
+    });
+    return {
+      label: T + 'Y',
+      data: vols,
+      borderColor: colors[i],
+      borderWidth: 2,
+      fill: false,
+      tension: 0.4,
+      pointRadius: 3,
+      pointBackgroundColor: colors[i],
+    };
+  });
+
+  smileChartInst = new Chart(ctx, {
+    type: 'line',
+    data: { labels: moneyness.map(m => (m*100).toFixed(0)+'%'), datasets },
+    options: chartOptions('Moneyness ln(K/F)', 'Vol implicite (%)')
+  });
+
+  // Heatmap (simulate with bar chart)
+  const hCtx = document.getElementById('heatmapChart').getContext('2d');
+  if (heatmapChartInst) heatmapChartInst.destroy();
+
+  const strikes = moneyness.map(m => (S * Math.exp(m)).toFixed(0));
+  const heatDatasets = maturities.map((T, i) => ({
+    label: T + 'Y',
+    data: moneyness.map(m => (atm - skew*m/Math.sqrt(T) + smile*m*m/T)*100),
+    backgroundColor: colors[i] + '80',
+    borderColor: colors[i],
+    borderWidth: 1,
+  }));
+
+  heatmapChartInst = new Chart(hCtx, {
+    type: 'bar',
+    data: { labels: strikes.map(k => 'K='+k), datasets: heatDatasets },
+    options: {
+      ...chartOptions('Strike', 'Vol implicite (%)'),
+      plugins: { legend: { labels: { color: '#64748b', font: { family: 'Space Mono', size: 9 } } } }
+    }
+  });
+}
+
+// ==================== INIT ====================
+// Auto-run default on load for demo
+window.addEventListener('load', () => {
+  // Check backend
+  fetch(API + '/price?model=black_scholes&S=100&K=100&T=1&r=0.05&sigma=0.2&type=call')
+    .then(() => document.getElementById('backendStatus').textContent = 'C++ ENGINE ✓')
+    .catch(() => document.getElementById('backendStatus').textContent = 'JS MODE');
+
+  // Pre-render default charts for volatility surface
+  setTimeout(() => {
+    if (document.getElementById('page-surface').classList.contains('active')) generateSurface();
+  }, 100);
+});
+</script>
+</body>
+</html>
